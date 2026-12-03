@@ -113,6 +113,24 @@ test("flujo A, C y B: pedido a cocina, aviso de listo, anulación con PIN y camb
   await sinErrores(cocina);
 });
 
+test("presentaciones: el mozo elige vaso o jarra y se cobra su precio", async ({ browser }) => {
+  const [mesa] = await mesasLibres(1);
+  const mozo = await abrirTablet(browser, tokenTablet(3), MOZOS[2]);
+  await abrirMesa(mozo, mesa!);
+  const tarjeta = mozo.getByTestId("producto-EJ-REFRESCO");
+  await expect(tarjeta).toContainText("desde S/ 4,00");
+  await tarjeta.click();
+  const dialogo = mozo.getByRole("dialog");
+  await dialogo.getByRole("button", { name: /^Agregar/ }).click();
+  await expect(dialogo.getByRole("alert")).toContainText("Elija la presentación");
+  await dialogo.getByRole("button", { name: /Jarra/ }).click();
+  await expect(dialogo.getByRole("button", { name: /^Agregar/ })).toContainText("S/ 13,00");
+  await dialogo.getByRole("button", { name: /^Agregar/ }).click();
+  await expect(item(mozo, "Refresco")).toContainText("Jarra");
+  await expect(mozo.getByTestId("total-orden")).toHaveText("S/ 13,00");
+  await sinErrores(mozo);
+});
+
 test("anulación remota: el mozo la pide y el admin la aprueba desde su celular", async ({
   browser,
 }) => {

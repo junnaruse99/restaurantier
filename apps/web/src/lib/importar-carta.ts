@@ -7,6 +7,7 @@ export const COLUMNAS_PLANTILLA = [
   "nombre",
   "categoria",
   "precio",
+  "presentacion",
   "descripcion",
   "estacion",
   "disponible",
@@ -16,8 +17,10 @@ type Columna = (typeof COLUMNAS_PLANTILLA)[number];
 
 export const PLANTILLA: ReadonlyArray<ReadonlyArray<string | number>> = [
   COLUMNAS_PLANTILLA,
-  ["LOMO", "Lomo saltado", "Fondos", 32, "Con papas fritas y arroz", "Cocina", "si"],
-  ["CHICHA-1L", "Chicha morada 1 L", "Bebidas", 12, "", "Bar", "si"],
+  ["LOMO", "Lomo saltado", "Fondos", 32, "", "Con papas fritas y arroz", "Cocina", "si"],
+  // Un producto con tamaños: una fila por presentación, con el mismo código.
+  ["CHICHA", "Chicha morada", "Bebidas", 4, "Vaso", "", "Bar", "si"],
+  ["CHICHA", "Chicha morada", "Bebidas", 13, "Jarra", "", "Bar", "si"],
 ];
 
 export interface FilaCarta {
@@ -26,6 +29,8 @@ export interface FilaCarta {
   nombre: string;
   categoria: string;
   precio: number | null;
+  /** Tamaño (vaso, jarra…): varias filas con el mismo código forman un producto con presentaciones. */
+  presentacion: string | null;
   descripcion: string | null;
   estacion: string | null;
   disponible: boolean | null;
@@ -48,6 +53,9 @@ const ALIAS: Record<string, Columna> = {
   precio: "precio",
   "precio (s/)": "precio",
   "precio s/": "precio",
+  presentacion: "presentacion",
+  tamano: "presentacion",
+  tamanio: "presentacion",
   descripcion: "descripcion",
   estacion: "estacion",
   disponible: "disponible",
@@ -169,6 +177,7 @@ export function leerTabla(tabla: ReadonlyArray<ReadonlyArray<Celda>>): LecturaCa
       nombre,
       categoria,
       precio,
+      presentacion: texto(valor("presentacion")) || null,
       descripcion: texto(valor("descripcion")) || null,
       estacion: texto(valor("estacion")) || null,
       disponible: disponible ?? null,

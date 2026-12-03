@@ -71,11 +71,23 @@ describe("leerTabla", () => {
       nombre: "Lomo saltado",
       categoria: "Fondos",
       precio: 32,
+      presentacion: null,
       descripcion: "Con papas fritas y arroz",
       estacion: "Cocina",
       disponible: true,
     });
-    expect(filas[1]!.descripcion).toBeNull();
+    expect(filas.slice(1).map((f) => [f.codigo, f.presentacion, f.precio])).toEqual([
+      ["CHICHA", "Vaso", 4],
+      ["CHICHA", "Jarra", 13],
+    ]);
+  });
+
+  it("acepta la columna de tamaño como presentación", () => {
+    const { filas } = leerTabla([
+      ["codigo", "nombre", "categoria", "precio", "Tamaño"],
+      ["JUG", "Jugo de papaya", "Jugos", "8", "Vaso"],
+    ]);
+    expect(filas[0]!.presentacion).toBe("Vaso");
   });
 
   it("acepta encabezados con tildes, en otro orden y sin las columnas opcionales", () => {
@@ -92,6 +104,7 @@ describe("leerTabla", () => {
         nombre: "Tequeños",
         categoria: "Entradas",
         precio: 15.5,
+        presentacion: null,
         descripcion: null,
         estacion: null,
         disponible: null,

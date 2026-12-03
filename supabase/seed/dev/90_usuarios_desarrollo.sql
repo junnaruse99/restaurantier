@@ -104,4 +104,18 @@ from public.dispositivos d
 where c.local_id = 'b0000000-0000-4000-8000-000000000001' and c.nombre = 'Caja 1'
   and d.local_id = c.local_id and d.nombre = 'Caja 1' and c.dispositivo_id is null;
 
+-- Producto con presentaciones (DECISIONS D-047) para las pruebas E2E.
+insert into public.productos (local_id, categoria_id, codigo, nombre, precio, estacion_produccion_id)
+select c.local_id, c.id, 'EJ-REFRESCO', 'Refresco de chicha (EJEMPLO)', 4.00, c.estacion_produccion_id_default
+from public.categorias c
+where c.local_id = 'b0000000-0000-4000-8000-000000000001' and c.nombre = 'Bebidas'
+on conflict (local_id, codigo) do nothing;
+
+insert into public.producto_presentaciones (local_id, producto_id, nombre, precio, orden)
+select p.local_id, p.id, x.nombre, x.precio, x.orden
+from public.productos p
+cross join (values ('Vaso', 4.00, 1), ('Jarra', 13.00, 2)) as x (nombre, precio, orden)
+where p.local_id = 'b0000000-0000-4000-8000-000000000001' and p.codigo = 'EJ-REFRESCO'
+on conflict (producto_id, nombre) do nothing;
+
 commit;

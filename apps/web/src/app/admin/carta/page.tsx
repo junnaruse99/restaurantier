@@ -27,7 +27,7 @@ import { formatoFechaHora } from "@/lib/formato";
 import { leerTabla, parsearCsv, PLANTILLA, type LecturaCarta } from "@/lib/importar-carta";
 import { useOperador } from "@/lib/operador";
 import { rpc } from "@/lib/rpc";
-import { leer, type GrupoDeProducto, type Producto } from "@/lib/salon";
+import { leer, presentacionesDe, type GrupoDeProducto, type Producto } from "@/lib/salon";
 import { supabase } from "@/lib/supabase";
 import { useAccion } from "@/lib/use-accion";
 
@@ -65,7 +65,7 @@ interface ProductoAdmin extends Producto {
 
 function useCartaAdmin(localId: string) {
   const clave = ["carta_admin", localId];
-  useEnVivo(localId, ["productos"], [clave]);
+  useEnVivo(localId, ["productos", "producto_presentaciones"], [clave]);
   return useQuery({
     queryKey: clave,
     queryFn: async () => {
@@ -84,7 +84,7 @@ function useCartaAdmin(localId: string) {
             c
               .from("productos")
               .select(
-                "id, categoria_id, codigo, nombre, descripcion, precio, disponible, es_menu_del_dia, estacion_produccion_id, activo, aplica_icbper, reglas_precio_dia(dia_semana, precio, vigencia_desde, vigencia_hasta)",
+                "id, categoria_id, codigo, nombre, descripcion, precio, disponible, es_menu_del_dia, estacion_produccion_id, activo, aplica_icbper, reglas_precio_dia(dia_semana, precio, vigencia_desde, vigencia_hasta), producto_presentaciones(id, nombre, precio, orden, activa)",
               )
               .eq("local_id", localId)
               .order("nombre"),
@@ -240,6 +240,13 @@ function Productos({ d }: { d: Datos }) {
               <td className="px-3 py-2">{nombreCategoria.get(p.categoria_id)}</td>
               <td className="px-3 py-2 tabular-nums">
                 {formatearMoneda(Number(p.precio))}
+                {presentacionesDe(p).length ? (
+                  <p className="text-xs text-muted-foreground" data-testid="presentaciones">
+                    {presentacionesDe(p)
+                      .map((x) => `${x.nombre} ${formatearMoneda(Number(x.precio))}`)
+                      .join(" · ")}
+                  </p>
+                ) : null}
                 {reglas.length ? (
                   <p className="text-xs text-muted-foreground">
                     Por día:{" "}
@@ -616,7 +623,12 @@ function DialogoPrecio({ producto, alCerrar }: { producto: ProductoAdmin; alCerr
     ["carta_admin", op.localId],
     ["carta", op.localId],
   ]);
-  const [precio, setPrecio] = useState(String(Number(producto.precio)));
+  // Con presentaciones, el precio se cambia por presentación (DECISIONS D-047).
+  const presentaciones = presentacionesDe(producto);
+  const [presentacionId, setPresentacionId] = useState(presentaciones[0]?.id ?? "");
+  const presentacion = presentaciones.find((x) => x.id === presentacionId);
+  const actual = Number(presentacion ? presentacion.precio : producto.precio);
+  const [precio, setPrecio] = useState(String(actual));
   const [motivo, setMotivo] = useState("");
   const valor = Number(precio.replace(",", "."));
   return (
@@ -625,10 +637,30 @@ function DialogoPrecio({ producto, alCerrar }: { producto: ProductoAdmin; alCerr
         <DialogHeader>
           <DialogTitle>Precio de {producto.nombre}</DialogTitle>
           <DialogDescription>
-            Actual: {formatearMoneda(Number(producto.precio))}. Las órdenes abiertas conservan el
-            precio con el que se pidió cada ítem.
+            Actual: {formatearMoneda(actual)}. Las órdenes abiertas conservan el precio con el que
+            se pidió cada ítem.
           </DialogDescription>
         </DialogHeader>
+        {presentaciones.length ? (
+          <div className="space-y-1">
+            <Label htmlFor="precio-presentacion">Presentación</Label>
+            <Select
+              id="precio-presentacion"
+              value={presentacionId}
+              onChange={(e) => {
+                setPresentacionId(e.target.value);
+                const elegida = presentaciones.find((x) => x.id === e.target.value);
+                if (elegida) setPrecio(String(Number(elegida.precio)));
+              }}
+            >
+              {presentaciones.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.nombre} · {formatearMoneda(Number(x.precio))}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : null}
         <div className="space-y-1">
           <Label htmlFor="precio-nuevo">Nuevo precio con IGV (S/)</Label>
           <Input
@@ -655,11 +687,17 @@ function DialogoPrecio({ producto, alCerrar }: { producto: ProductoAdmin; alCerr
             onClick={async () => {
               const r = await accion.ejecutar(
                 () =>
-                  rpc("cambiar_precio", {
-                    p_producto_id: producto.id,
-                    p_precio: valor,
-                    p_motivo: motivo,
-                  }),
+                  presentacion
+                    ? rpc("cambiar_precio_presentacion", {
+                        p_presentacion_id: presentacion.id,
+                        p_precio: valor,
+                        p_motivo: motivo,
+                      })
+                    : rpc("cambiar_precio", {
+                        p_producto_id: producto.id,
+                        p_precio: valor,
+                        p_motivo: motivo,
+                      }),
                 "Precio actualizado",
               );
               if (r) alCerrar();
@@ -771,7 +809,7 @@ async function descargarExcel(
     filas.map((f, i) =>
       f.map((v) => ({ value: v, fontWeight: i === 0 ? ("bold" as const) : undefined })),
     ),
-    { columns: [14, 32, 18, 10, 40, 14, 12].map((width) => ({ width })) },
+    { columns: [14, 32, 18, 10, 14, 40, 14, 12].map((width) => ({ width })) },
   ).toFile(nombre);
 }
 
@@ -794,15 +832,22 @@ function DialogoImportar({ d, alCerrar }: { d: Datos; alCerrar: () => void }) {
       PLANTILLA[0]!,
       ...d.productos
         .filter((p) => p.activo && !p.es_menu_del_dia)
-        .map((p) => [
-          p.codigo ?? "",
-          p.nombre,
-          categoria.get(p.categoria_id) ?? "",
-          Number(p.precio),
-          p.descripcion ?? "",
-          p.estacion_produccion_id ? (estacion.get(p.estacion_produccion_id) ?? "") : "",
-          p.disponible ? "si" : "no",
-        ]),
+        .flatMap((p) => {
+          const fila = (precio: number, presentacion: string) => [
+            p.codigo ?? "",
+            p.nombre,
+            categoria.get(p.categoria_id) ?? "",
+            precio,
+            presentacion,
+            p.descripcion ?? "",
+            p.estacion_produccion_id ? (estacion.get(p.estacion_produccion_id) ?? "") : "",
+            p.disponible ? "si" : "no",
+          ];
+          const presentaciones = presentacionesDe(p);
+          return presentaciones.length
+            ? presentaciones.map((x) => fila(Number(x.precio), x.nombre))
+            : [fila(Number(p.precio), "")];
+        }),
     ];
   };
 
@@ -879,7 +924,8 @@ function DialogoImportar({ d, alCerrar }: { d: Datos; alCerrar: () => void }) {
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Obligatorias: nombre, categoria y precio (con IGV). Opcionales: codigo, descripcion,
+          Obligatorias: nombre, categoria y precio (con IGV). Para tamaños (vaso, jarra…) use una
+          fila por presentación con el mismo codigo. Opcionales: codigo, presentacion, descripcion,
           estacion ({d.estaciones.map((e) => e.nombre).join(", ") || "ninguna creada"}) y disponible
           (si/no). En Google Sheets: Archivo → Descargar → Microsoft Excel o CSV.
         </p>

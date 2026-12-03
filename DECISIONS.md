@@ -242,6 +242,10 @@ Al dividir la cuenta en partes iguales, cada comprobante lleva una sola línea "
 
 Para el piloto, sin gastar documentos de Nubefact, `config_local.modo_prueba` permite cerrar una mesa con `cobrar_y_emitir(..., p_tipo_cpe => '00')`: registra los pagos y cierra la orden sin comprobante ni correlativo, solo por la cuenta completa. Se activa únicamente por SQL (la PWA no puede cambiarlo) y los cortes X y Z muestran aparte `ventas_sin_comprobante`. En producción va apagado: cada venta lleva su comprobante (M13, Reglamento de Comprobantes de Pago). El pedido de no emitir comprobante a quien no lo pide queda fuera de alcance.
 
+### D-047 · Presentaciones de producto (vaso, jarra…)
+
+Pedido del cliente: al buscar "chicha" el mozo elige el tamaño, en vez de buscar "chicha jarra" o "chicha vaso". Cada producto puede tener presentaciones (`producto_presentaciones`) con precio propio; si tiene alguna activa, `agregar_items` exige `presentacion_id`, cobra su precio y guarda el nombre en el snapshot de modificadores (grupo "Presentación"), así la comanda, el KDS y el comprobante la muestran sin más cambios. El precio de carta del producto es el de la presentación más barata. En la plantilla de carga, varias filas con el mismo código y la columna `presentacion` forman un producto; el cambio de precio de una presentación pide motivo (`cambiar_precio_presentacion`) y queda en la auditoría, no en `producto_precio_historial`. No está en la especificación.
+
 ---
 
 ## Preguntas abiertas

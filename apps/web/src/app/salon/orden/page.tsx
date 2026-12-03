@@ -34,6 +34,7 @@ import { ConOperador, useOperador } from "@/lib/operador";
 import { mutar, rpc } from "@/lib/rpc";
 import {
   etiquetaMesa,
+  presentacionesDe,
   useCarta,
   useEstaciones,
   useOrden,
@@ -130,7 +131,12 @@ function PantallaOrden() {
   }
 
   function elegirProducto(p: Producto) {
-    if (p.es_menu_del_dia || gruposDelProducto(p, carta.data!).length > 0) setProducto(p);
+    if (
+      p.es_menu_del_dia ||
+      presentacionesDe(p).length > 0 ||
+      gruposDelProducto(p, carta.data!).length > 0
+    )
+      setProducto(p);
     else
       void agregar({
         producto_id: p.id,

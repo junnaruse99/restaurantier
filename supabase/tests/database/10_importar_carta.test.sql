@@ -48,7 +48,7 @@ select is(
     {"fila":2,"codigo":"E01","nombre":"Tequeños","categoria":"Entradas","precio":15.5,"estacion":"cocina"},
     {"fila":3,"codigo":"P01","nombre":"Lomo saltado","categoria":"Platos","precio":30}
   ]', null, true),
-  '{"ok":true,"simulado":true,"nuevos":1,"actualizados":1,"precios_cambiados":0,"categorias_nuevas":["Entradas"]}'::jsonb,
+  '{"ok":true,"simulado":true,"nuevos":1,"actualizados":1,"precios_cambiados":0,"presentaciones_nuevas":0,"categorias_nuevas":["Entradas"]}'::jsonb,
   'la simulación resume los cambios');
 select is((select count(*) from public.categorias where local_id = pg_temp.id('local') and nombre = 'Entradas'), 0::bigint,
   'la simulación no crea categorías');
@@ -67,7 +67,7 @@ select is(
     {"fila":3,"codigo":"P01","nombre":"Lomo saltado","categoria":"platos","precio":33,"descripcion":"Con papas"},
     {"fila":4,"nombre":"chicha morada","categoria":"Bebidas","precio":8,"disponible":false}
   ]', 'Carta de noviembre') - 'simulado',
-  '{"ok":true,"nuevos":1,"actualizados":2,"precios_cambiados":1,"categorias_nuevas":["Entradas"]}'::jsonb,
+  '{"ok":true,"nuevos":1,"actualizados":2,"precios_cambiados":1,"presentaciones_nuevas":0,"categorias_nuevas":["Entradas"]}'::jsonb,
   'aplica nuevos y actualizaciones');
 select results_eq(
   $$ select p.nombre, c.nombre, p.precio, e.nombre, p.disponible

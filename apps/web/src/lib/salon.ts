@@ -103,6 +103,23 @@ export interface Producto {
   estacion_produccion_id: string | null;
   activo: boolean;
   reglas_precio_dia: ReglaPrecioDia[];
+  /** Tamaños con precio propio (vaso, jarra…); si hay activas, el mozo elige una (DECISIONS D-047). */
+  producto_presentaciones?: Presentacion[];
+}
+
+export interface Presentacion {
+  id: string;
+  nombre: string;
+  precio: number;
+  orden: number;
+  activa: boolean;
+}
+
+/** Presentaciones activas del producto, en el orden de la carta. */
+export function presentacionesDe(producto: Producto): Presentacion[] {
+  return (producto.producto_presentaciones ?? [])
+    .filter((p) => p.activa)
+    .sort((a, b) => a.orden - b.orden || Number(a.precio) - Number(b.precio));
 }
 
 export interface Modificador {
@@ -232,7 +249,7 @@ export interface Carta {
 }
 
 export function useCarta(localId: string) {
-  useEnVivo(localId, ["productos"], [["carta", localId]]);
+  useEnVivo(localId, ["productos", "producto_presentaciones"], [["carta", localId]]);
   return useQuery({
     queryKey: ["carta", localId],
     staleTime: 60_000,
@@ -261,7 +278,7 @@ export function useCarta(localId: string) {
           cliente
             .from("productos")
             .select(
-              "id, categoria_id, codigo, nombre, descripcion, precio, disponible, es_menu_del_dia, estacion_produccion_id, activo, reglas_precio_dia(dia_semana, precio, vigencia_desde, vigencia_hasta)",
+              "id, categoria_id, codigo, nombre, descripcion, precio, disponible, es_menu_del_dia, estacion_produccion_id, activo, reglas_precio_dia(dia_semana, precio, vigencia_desde, vigencia_hasta), producto_presentaciones(id, nombre, precio, orden, activa)",
             )
             .eq("local_id", localId)
             .eq("activo", true)

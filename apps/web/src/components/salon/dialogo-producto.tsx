@@ -20,10 +20,11 @@ import {
   Label,
 } from "@warike/ui";
 import { useMemo, useState } from "react";
-import { precioDeHoy, type Carta, type Producto } from "@/lib/salon";
+import { precioDeHoy, presentacionesDe, type Carta, type Producto } from "@/lib/salon";
 
 export interface ItemNuevo {
   producto_id: string;
+  presentacion_id?: string;
   cantidad: number;
   modificadores: ModificadorElegido[];
   nota: string | null;
@@ -70,6 +71,7 @@ export function DialogoProducto({
   const [nota, setNota] = useState("");
   const [cuenta, setCuenta] = useState(1);
   const [intento, setIntento] = useState(false);
+  const [presentacionId, setPresentacionId] = useState<string | null>(null);
 
   const grupos = useMemo(
     () => (producto ? gruposDelProducto(producto, carta) : []),
@@ -80,7 +82,12 @@ export function DialogoProducto({
     producto.es_menu_del_dia &&
     !carta.menus.some((m) => m.producto_id === producto.id && m.publicado);
   const validacion = validarModificadores(producto.nombre, grupos, elegidos);
-  const precio = precioDeHoy(producto, carta) + validacion.recargo;
+  const presentaciones = presentacionesDe(producto);
+  const presentacion = presentaciones.find((p) => p.id === presentacionId);
+  const faltaPresentacion = presentaciones.length > 0 && !presentacion;
+  const precio =
+    (presentacion ? Number(presentacion.precio) : precioDeHoy(producto, carta)) +
+    validacion.recargo;
 
   function alternar(grupo: GrupoModificador, nombre: string) {
     setElegidos((actual) => {
@@ -96,9 +103,10 @@ export function DialogoProducto({
 
   function agregar() {
     setIntento(true);
-    if (validacion.errores.length || sinMenu) return;
+    if (validacion.errores.length || sinMenu || faltaPresentacion) return;
     alAgregar({
       producto_id: producto!.id,
+      ...(presentacion ? { presentacion_id: presentacion.id } : {}),
       cantidad,
       modificadores: elegidos,
       nota: nota.trim() || null,
@@ -111,8 +119,34 @@ export function DialogoProducto({
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>{producto.nombre}</DialogTitle>
-          <DialogDescription>{formatearMoneda(precio)} c/u</DialogDescription>
+          <DialogDescription>
+            {faltaPresentacion ? "Elija la presentación" : `${formatearMoneda(precio)} c/u`}
+          </DialogDescription>
         </DialogHeader>
+        {presentaciones.length ? (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">Presentación</legend>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {presentaciones.map((p) => {
+                const activa = p.id === presentacionId;
+                return (
+                  <Button
+                    key={p.id}
+                    type="button"
+                    size="lg"
+                    variant={activa ? "default" : "outline"}
+                    aria-pressed={activa}
+                    className="h-auto flex-col py-2"
+                    onClick={() => setPresentacionId(p.id)}
+                  >
+                    <span>{p.nombre}</span>
+                    <span className="text-xs font-normal">{formatearMoneda(Number(p.precio))}</span>
+                  </Button>
+                );
+              })}
+            </div>
+          </fieldset>
+        ) : null}
         {sinMenu ? (
           <Alert variant="destructive">El menú de hoy aún no está publicado.</Alert>
         ) : null}
@@ -201,6 +235,9 @@ export function DialogoProducto({
             placeholder="Sin cebolla, bien cocido…"
           />
         </div>
+        {intento && faltaPresentacion ? (
+          <Alert variant="destructive">Elija la presentación (vaso, jarra…).</Alert>
+        ) : null}
         {intento && validacion.errores.length ? (
           <Alert variant="destructive">
             <ul className="list-disc pl-4">

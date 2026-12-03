@@ -3,7 +3,7 @@
 import { formatearMoneda } from "@warike/domain";
 import { cn, Input, Tabs } from "@warike/ui";
 import { useMemo, useState } from "react";
-import { precioDeHoy, type Carta, type Producto } from "@/lib/salon";
+import { precioDeHoy, presentacionesDe, type Carta, type Producto } from "@/lib/salon";
 
 /** Selector de productos por categoría o búsqueda (CU6.2). Los agotados aparecen deshabilitados. */
 export function SelectorCarta({
@@ -62,7 +62,7 @@ export function SelectorCarta({
           >
             <span className="text-sm font-medium leading-tight">{p.nombre}</span>
             <span className="flex items-end justify-between gap-1 text-xs text-muted-foreground">
-              <span>{p.disponible ? formatearMoneda(precioDeHoy(p, carta)) : "Agotado"}</span>
+              <span>{p.disponible ? textoPrecio(p, carta) : "Agotado"}</span>
               {p.codigo ? <span>{p.codigo}</span> : null}
             </span>
           </button>
@@ -73,6 +73,14 @@ export function SelectorCarta({
       </div>
     </section>
   );
+}
+
+/** Precio de la tarjeta: con presentaciones, "desde" la más barata. */
+function textoPrecio(p: Producto, carta: Carta): string {
+  const presentaciones = presentacionesDe(p);
+  if (!presentaciones.length) return formatearMoneda(precioDeHoy(p, carta));
+  const minimo = Math.min(...presentaciones.map((x) => Number(x.precio)));
+  return presentaciones.length > 1 ? `desde ${formatearMoneda(minimo)}` : formatearMoneda(minimo);
 }
 
 function normalizar(texto: string): string {
