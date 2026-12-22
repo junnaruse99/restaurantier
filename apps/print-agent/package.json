@@ -26,7 +26,7 @@
     "./simulador": "./src/simulador.ts"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.118.0",
-    "tsx": "^4.23.15"
+    "@supabase/supabase-js": "^2.120.1",
+    "tsx": "^4.23.16"
   }
 }
